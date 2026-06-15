@@ -13,6 +13,13 @@
         const dottedCheck = document.getElementById('dottedCheck');
         const tieCheck = document.getElementById('tieCheck');
 
+        const lyricInput = document.getElementById('lyricInput');
+        const toolLyricInput = document.getElementById('toolLyricInput');
+        const applyLyricBtn = document.getElementById('applyLyricBtn');
+        const importLyricsBtn = document.getElementById('importLyricsBtn');
+        const lyricsFileInput = document.getElementById('lyricsFileInput');
+        const clearLyricsBtn = document.getElementById('clearLyricsBtn');
+
         const playBtn = document.getElementById('playBtn');
         const pauseBtn = document.getElementById('pauseBtn');
         const stopBtn = document.getElementById('stopBtn');
@@ -113,9 +120,10 @@
                     : `${baseDuration === 0.5 ? '1/2' : baseDuration === 0.25 ? '1/4' : baseDuration}拍${note.dotted ? ' (附点)' : ''}`;
 
                 const actualDurationText = `实际: ${note.duration.toFixed(2)}拍`;
+                const lyricText = note.lyric ? `<span class="note-lyric">♪ ${note.lyric}</span>` : '';
 
                 item.innerHTML = `
-                    <span class="note-info">${idx + 1}. ${pitchText} ${durationLabel ? '<small>(' + durationLabel + ')</small>' : ''}</span>
+                    <span class="note-info">${idx + 1}. ${pitchText} ${durationLabel ? '<small>(' + durationLabel + ')</small>' : ''}${lyricText}</span>
                     <span class="note-duration" title="${actualDurationText}">${durationText}</span>
                 `;
 
@@ -268,9 +276,93 @@
             updateNoteList();
         });
 
-        noteEditor.on('selectionChanged', () => {
+        noteEditor.on('selectionChanged', (selection) => {
             updateNoteList();
+            if (selection && selection.type === 'note') {
+                const selectedNote = noteEditor.getSelectedNote();
+                lyricInput.value = selectedNote ? (selectedNote.lyric || '') : '';
+            } else {
+                lyricInput.value = '';
+            }
         });
+
+        applyLyricBtn.addEventListener('click', () => {
+            if (noteEditor.selectedNoteId) {
+                noteEditor.updateNoteLyric(noteEditor.selectedNoteId, lyricInput.value.trim());
+                updateNoteList();
+            } else {
+                alert('请先选中一个音符');
+            }
+        });
+
+        lyricInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && noteEditor.selectedNoteId) {
+                noteEditor.updateNoteLyric(noteEditor.selectedNoteId, lyricInput.value.trim());
+                updateNoteList();
+            }
+        });
+
+        toolLyricInput.addEventListener('input', () => {
+            noteEditor.setTool('lyric', toolLyricInput.value.trim());
+        });
+
+        importLyricsBtn.addEventListener('click', () => {
+            lyricsFileInput.click();
+        });
+
+        lyricsFileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            try {
+                const text = await file.text();
+                const lyrics = parseLyricsText(text);
+
+                if (lyrics.length === 0) {
+                    alert('未检测到有效的歌词内容');
+                    return;
+                }
+
+                const result = noteEditor.importLyrics(lyrics);
+                updateNoteList();
+
+                alert(`歌词导入完成！\n\n成功导入：${result.imported} 个\n歌词总数：${result.total} 个\n可用音符：${result.notesCount} 个${result.total > result.notesCount ? '\n\n注意：歌词数量多于音符，多余歌词已忽略' : result.total < result.notesCount ? '\n\n注意：歌词数量少于音符，剩余音符歌词留空' : ''}`);
+            } catch (err) {
+                alert('读取文件失败：' + err.message);
+            } finally {
+                lyricsFileInput.value = '';
+            }
+        });
+
+        clearLyricsBtn.addEventListener('click', () => {
+            if (confirm('确定要清空所有音符的歌词吗？')) {
+                noteEditor.clearAllLyrics();
+                updateNoteList();
+                lyricInput.value = '';
+            }
+        });
+
+        function parseLyricsText(text) {
+            const lyrics = [];
+
+            const lines = text.split(/\r?\n/);
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+
+                if (trimmed.includes(',') || trimmed.includes('，') || trimmed.includes(' ')) {
+                    const parts = trimmed.split(/[,，\s]+/);
+                    for (const part of parts) {
+                        const p = part.trim();
+                        if (p) lyrics.push(p);
+                    }
+                } else {
+                    lyrics.push(trimmed);
+                }
+            }
+
+            return lyrics;
+        }
 
         setActiveButton(noteButtons, currentPitch, 'pitch');
         setActiveButton(durationButtons, currentDuration, 'duration');
@@ -278,6 +370,7 @@
         noteEditor.setTool('pitch', currentPitch);
         noteEditor.setTool('octave', currentOctave);
         noteEditor.setTool('duration', currentDuration);
+        noteEditor.setTool('lyric', '');
 
         setTimeout(() => {
             scoreRenderer.render();

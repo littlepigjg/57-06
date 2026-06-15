@@ -6,6 +6,7 @@ class Note {
         this.baseDuration = Note.validateDuration(options.baseDuration || options.duration || 1);
         this.dotted = options.dotted || false;
         this.tie = options.tie || false;
+        this.lyric = options.lyric || '';
 
         if (options.duration !== undefined && options.baseDuration === undefined) {
             this.baseDuration = options.duration;
@@ -74,7 +75,8 @@ class Note {
             octave: this.octave,
             baseDuration: this.baseDuration,
             dotted: this.dotted,
-            tie: this.tie
+            tie: this.tie,
+            lyric: this.lyric
         });
     }
 
@@ -84,7 +86,8 @@ class Note {
                this.octave === other.octave &&
                Math.abs(this.baseDuration - other.baseDuration) < 0.001 &&
                this.dotted === other.dotted &&
-               this.tie === other.tie;
+               this.tie === other.tie &&
+               this.lyric === other.lyric;
     }
 
     toJSON() {
@@ -95,7 +98,8 @@ class Note {
             duration: this.duration,
             baseDuration: this.baseDuration,
             dotted: this.dotted,
-            tie: this.tie
+            tie: this.tie,
+            lyric: this.lyric
         };
     }
 
@@ -106,7 +110,8 @@ class Note {
             octave: json.octave,
             baseDuration: json.baseDuration || json.duration,
             dotted: json.dotted,
-            tie: json.tie
+            tie: json.tie,
+            lyric: json.lyric || ''
         });
     }
 
@@ -120,8 +125,13 @@ class Note {
             octave: 0,
             baseDuration: duration,
             dotted: dotted,
-            tie: false
+            tie: false,
+            lyric: ''
         });
+    }
+
+    setLyric(lyric) {
+        this.lyric = lyric || '';
     }
 
     static validatePitch(pitch) {

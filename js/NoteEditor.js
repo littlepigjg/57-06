@@ -11,7 +11,8 @@ class NoteEditor {
             octave: 0,
             duration: 1,
             dotted: false,
-            tie: false
+            tie: false,
+            lyric: ''
         };
 
         this.listeners = {
@@ -29,36 +30,37 @@ class NoteEditor {
     }
 
     _initSampleData() {
-        const createNote = (pitch, octave, duration, dotted = false, tie = false) => ({
+        const createNote = (pitch, octave, duration, dotted = false, tie = false, lyric = '') => ({
             id: NoteUtils.generateNoteId(),
             pitch,
             octave,
             duration: NoteUtils.getActualDuration(duration, dotted),
             dotted,
-            tie
+            tie,
+            lyric
         });
 
         this.notes = [
-            createNote(5, 0, 1),
-            createNote(3, 0, 1),
-            createNote(5, 0, 1),
-            createNote(6, 0, 1),
-            createNote(5, 0, 1, false, true),
-            createNote(5, 0, 1),
-            createNote(3, 0, 1),
-            createNote(2, 0, 1),
-            createNote(1, 0, 1),
-            createNote(2, 0, 1),
-            createNote(3, 0, 1),
-            createNote(5, 0, 2),
-            createNote(6, 0, 1),
-            createNote(5, 0, 1, false, true),
-            createNote(5, 0, 0.5),
-            createNote(3, 0, 0.5),
-            createNote(2, 0, 1),
-            createNote(1, -1, 1),
-            createNote(2, 0, 1),
-            createNote(1, 0, 2)
+            createNote(5, 0, 1, false, false, '闪'),
+            createNote(3, 0, 1, false, false, '闪'),
+            createNote(5, 0, 1, false, false, '亮'),
+            createNote(6, 0, 1, false, false, '的'),
+            createNote(5, 0, 1, false, true, '小'),
+            createNote(5, 0, 1, false, false, '星'),
+            createNote(3, 0, 1, false, false, '星'),
+            createNote(2, 0, 1, false, false, '好'),
+            createNote(1, 0, 1, false, false, '像'),
+            createNote(2, 0, 1, false, false, '天'),
+            createNote(3, 0, 1, false, false, '上'),
+            createNote(5, 0, 2, false, false, '的'),
+            createNote(6, 0, 1, false, false, '眼'),
+            createNote(5, 0, 1, false, true, '睛'),
+            createNote(5, 0, 0.5, false, false, '挂'),
+            createNote(3, 0, 0.5, false, false, '在'),
+            createNote(2, 0, 1, false, false, '天'),
+            createNote(1, -1, 1, false, false, '空'),
+            createNote(2, 0, 1, false, false, '放'),
+            createNote(1, 0, 2, false, false, '光')
         ];
 
         this.barLines = [
@@ -198,7 +200,8 @@ class NoteEditor {
             octave: tool.octave,
             duration: actualDuration,
             dotted: tool.dotted,
-            tie: tool.tie
+            tie: tool.tie,
+            lyric: tool.lyric || ''
         };
 
         if (index === undefined || index >= this.notes.length) {
@@ -228,7 +231,8 @@ class NoteEditor {
             octave: 0,
             duration: actualDuration,
             dotted: tool.dotted,
-            tie: false
+            tie: false,
+            lyric: ''
         };
 
         if (index === undefined || index >= this.notes.length) {
@@ -353,7 +357,40 @@ class NoteEditor {
         if (updates.tie !== undefined) {
             note.tie = updates.tie;
         }
+        if (updates.lyric !== undefined) {
+            note.lyric = updates.lyric || '';
+        }
 
+        this._syncToRenderer();
+        this._emit('notesChanged', this.notes);
+    }
+
+    updateNoteLyric(id, lyric) {
+        const note = this.notes.find(n => n.id === id);
+        if (!note) return;
+
+        note.lyric = lyric || '';
+        this._syncToRenderer();
+        this._emit('notesChanged', this.notes);
+    }
+
+    importLyrics(lyricsArray) {
+        const nonRestNotes = this.notes.filter(n => n.pitch !== 0);
+        const count = Math.min(lyricsArray.length, nonRestNotes.length);
+
+        for (let i = 0; i < count; i++) {
+            nonRestNotes[i].lyric = lyricsArray[i] || '';
+        }
+
+        this._syncToRenderer();
+        this._emit('notesChanged', this.notes);
+        return { imported: count, total: lyricsArray.length, notesCount: nonRestNotes.length };
+    }
+
+    clearAllLyrics() {
+        this.notes.forEach(note => {
+            note.lyric = '';
+        });
         this._syncToRenderer();
         this._emit('notesChanged', this.notes);
     }

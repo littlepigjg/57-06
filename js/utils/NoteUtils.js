@@ -122,7 +122,8 @@ const NoteUtils = (function() {
             octave: note.octave,
             duration: note.duration,
             dotted: note.dotted,
-            tie: note.tie
+            tie: note.tie,
+            lyric: note.lyric || ''
         };
     }
 
@@ -196,7 +197,8 @@ const NoteUtils = (function() {
             a.octave === b.octave &&
             Math.abs(a.duration - b.duration) < 0.001 &&
             a.dotted === b.dotted &&
-            a.tie === b.tie;
+            a.tie === b.tie &&
+            (a.lyric || '') === (b.lyric || '');
     }
 
     function isTieContinuation(prevNote, currNote) {

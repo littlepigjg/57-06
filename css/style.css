@@ -100,11 +100,33 @@ body {
 }
 
 .note-tools,
+.lyric-tools,
 .playback-controls,
 .export-controls {
     display: flex;
     flex-direction: column;
     gap: 12px;
+}
+
+.lyric-tools input[type="text"] {
+    transition: border-color 0.2s;
+}
+
+.lyric-tools input[type="text"]:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+.note-lyric {
+    display: block;
+    font-size: 11px;
+    opacity: 0.8;
+    margin-top: 2px;
+    font-style: italic;
+}
+
+.note-item.selected .note-lyric {
+    opacity: 0.9;
 }
 
 .tool-row {

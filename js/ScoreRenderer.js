@@ -13,7 +13,7 @@ class ScoreRenderer {
 
         this.config = {
             paddingTop: 60,
-            paddingBottom: 40,
+            paddingBottom: 80,
             paddingLeft: 50,
             paddingRight: 30,
             noteSpacing: 14,
@@ -23,6 +23,9 @@ class ScoreRenderer {
             staffLines: 5,
             fontSize: 28,
             fontSizeSmall: 14,
+            lyricFontSize: 16,
+            lyricLineHeight: 20,
+            lyricMaxLines: 3,
             color: {
                 staff: '#999',
                 note: '#333',
@@ -31,7 +34,9 @@ class ScoreRenderer {
                 barLine: '#333',
                 tie: '#666',
                 text: '#666',
-                background: '#fffef8'
+                background: '#fffef8',
+                lyric: '#333',
+                lyricHighlight: '#e53935'
             }
         };
 
@@ -43,7 +48,7 @@ class ScoreRenderer {
     _resizeCanvas() {
         const container = this.canvas.parentElement;
         const width = Math.max(container.clientWidth - 40, 800);
-        const height = 500;
+        const height = 600;
         this.canvas.width = width * (window.devicePixelRatio || 1);
         this.canvas.height = height * (window.devicePixelRatio || 1);
         this.canvas.style.width = width + 'px';
@@ -203,7 +208,7 @@ class ScoreRenderer {
 
             if (row > 0 && col === 0) {
                 currentX = this.config.paddingLeft;
-                rowY = this.config.paddingTop + 60 + row * 120;
+                rowY = this.config.paddingTop + 60 + row * 160;
                 durationInRow = 0;
             }
 
@@ -232,7 +237,7 @@ class ScoreRenderer {
             const col = visiblePosition - row * beatsPerRow;
 
             const x = this.config.paddingLeft + col * (this.config.noteWidth + this.config.noteSpacing);
-            const rowY = this.config.paddingTop + 60 + row * 120;
+            const rowY = this.config.paddingTop + 60 + row * 160;
 
             positions.push({ x, rowY });
         });
@@ -262,6 +267,7 @@ class ScoreRenderer {
         this._drawBarLines();
         this._drawTies();
         this._drawNotes();
+        this._drawLyrics();
         this._drawSelection();
     }
 
@@ -298,7 +304,7 @@ class ScoreRenderer {
         const rows = Math.max(1, Math.ceil(totalBeats / beatsPerRow));
 
         for (let row = 0; row < rows; row++) {
-            const baseY = cfg.paddingTop + 60 + row * 120;
+            const baseY = cfg.paddingTop + 60 + row * 160;
 
             for (let i = 0; i < cfg.staffLines; i++) {
                 ctx.beginPath();
@@ -451,6 +457,114 @@ class ScoreRenderer {
                 ctx.fillText('⌒', p.x, p.y - cfg.fontSize / 2 - 20);
             }
         });
+    }
+
+    _drawLyrics() {
+        const ctx = this.ctx;
+        const cfg = this.config;
+        const positions = this._calculateNotePositions();
+
+        this.notes.forEach((note, idx) => {
+            const p = positions[idx];
+            if (!p) return;
+
+            const lyric = note.lyric || '';
+            if (!lyric) return;
+
+            const isHighlight = this.highlightNoteId === note.id;
+            const isSelected = this.selectedNoteId === note.id;
+
+            const noteWidth = cfg.noteWidth;
+            const maxWidth = noteWidth + cfg.noteSpacing;
+
+            const { lines, fontSize } = this._fitLyricToWidth(lyric, maxWidth, cfg.lyricFontSize, cfg.lyricMaxLines);
+
+            const lyricY = p.rowY + cfg.fontSize / 2 + cfg.lyricLineHeight;
+
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+
+            if (isHighlight) {
+                ctx.fillStyle = cfg.color.lyricHighlight;
+                ctx.shadowColor = cfg.color.highlight;
+                ctx.shadowBlur = 8;
+            } else if (isSelected) {
+                ctx.fillStyle = cfg.color.selected;
+            } else {
+                ctx.fillStyle = cfg.color.lyric;
+            }
+
+            ctx.font = `${isHighlight ? 'bold' : 'normal'} ${fontSize}px ${this._getFont()}`;
+
+            lines.forEach((line, lineIdx) => {
+                const lineY = lyricY + lineIdx * cfg.lyricLineHeight;
+                ctx.fillText(line, p.x, lineY);
+            });
+
+            ctx.restore();
+        });
+    }
+
+    _fitLyricToWidth(text, maxWidth, baseFontSize, maxLines) {
+        const ctx = this.ctx;
+        let fontSize = baseFontSize;
+        let lines = [];
+
+        const tryFontSize = (size) => {
+            ctx.font = `${size}px ${this._getFont()}`;
+            const chars = text.split('');
+            let currentLine = '';
+            let tempLines = [];
+
+            for (let i = 0; i < chars.length; i++) {
+                const char = chars[i];
+                const testLine = currentLine + char;
+                const metrics = ctx.measureText(testLine);
+
+                if (metrics.width <= maxWidth) {
+                    currentLine = testLine;
+                } else {
+                    if (currentLine) {
+                        tempLines.push(currentLine);
+                        currentLine = char;
+                    } else {
+                        tempLines.push(char);
+                        currentLine = '';
+                    }
+                }
+            }
+
+            if (currentLine) {
+                tempLines.push(currentLine);
+            }
+
+            return tempLines;
+        };
+
+        lines = tryFontSize(fontSize);
+
+        while (lines.length > maxLines && fontSize > 10) {
+            fontSize -= 2;
+            lines = tryFontSize(fontSize);
+        }
+
+        if (lines.length > maxLines) {
+            fontSize = Math.max(10, baseFontSize - (maxLines * 2));
+            lines = tryFontSize(fontSize);
+            if (lines.length > maxLines) {
+                lines = lines.slice(0, maxLines);
+                const lastLine = lines[lines.length - 1];
+                ctx.font = `${fontSize}px ${this._getFont()}`;
+                let truncated = lastLine;
+                while (ctx.measureText(truncated + '...').width > maxWidth && truncated.length > 0) {
+                    truncated = truncated.slice(0, -1);
+                }
+                lines[lines.length - 1] = truncated + '...';
+            }
+        }
+
+        return { lines, fontSize };
     }
 
     _drawSelection() {
